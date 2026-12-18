@@ -1,4 +1,46 @@
 import re
+import math
+from collections import defaultdict
+
+BOND_LENGTHS = {
+    ("C", "C", 1): 1.54,
+    ("C", "C", 2): 1.34,
+    ("C", "C", 3): 1.20,
+    ("C", "H", 1): 1.09,
+}
+
+
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def sub(a, b):
+    return tuple(x - y for x, y in zip(a, b))
+
+
+def mul(v, scalar):
+    return tuple(x * scalar for x in v)
+
+
+def dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def cross(a, b) -> tuple:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def normalize(v) -> tuple:
+    length = math.sqrt(dot(v, v))
+
+    if length == 0:
+        raise ValueError("Cannot normalize a zero-length vector.")
+
+    return mul(v, 1 / length)
 
 def molecule_parser(hydrocarbon_molecule: str) -> dict:
     """Parse a hydrocarbon formula and return its atom counts."""
@@ -98,4 +140,137 @@ def generate_bonds(atoms: dict) -> list:
 
     return bonds
 
-#print(generate_bonds({"Carbon": 2, "Hydrogen": 4}))
+def generate_carbon_positions(carbon_count, bonds):
+    positions = {}
+
+    if carbon_count == 0:
+        return positions
+
+    positions["C1"] = (0.0, 0.0, 0.0)
+
+    bond_orders = {
+        (a, b): order
+        for a, b, order in bonds
+        if a.startswith("C") and b.startswith("C")
+    }
+
+    bond_orders.update({
+        (b, a): order
+        for a, b, order in bonds
+        if a.startswith("C") and b.startswith("C")
+    })
+
+    angle = math.radians(34)
+
+    for i in range(1, carbon_count):
+        a = f"C{i}"
+        b = f"C{i + 1}"
+
+        order = bond_orders[(a, b)]
+        length = BOND_LENGTHS[("C", "C", order)]
+
+        direction = angle if i % 2 else -angle
+
+        displacement = (
+            length * math.cos(direction),
+            length * math.sin(direction),
+            0.0,
+        )
+
+        positions[b] = add(positions[a], displacement)
+
+    return positions
+
+def generate_hydrogen_positions(positions, bonds):
+    """Generate positions for hydrogen atoms based on carbon positions and bonds. Modifies the positions dictionary in place."""
+    carbon_neighbors = defaultdict(list)
+    hydrogen_neighbors = defaultdict(list)
+
+    for a, b, order in bonds:
+
+        if a.startswith("C") and b.startswith("C"):
+            carbon_neighbors[a].append(b)
+            carbon_neighbors[b].append(a)
+
+        elif a.startswith("C") and b.startswith("H"):
+            hydrogen_neighbors[a].append(b)
+
+        elif a.startswith("H") and b.startswith("C"):
+            hydrogen_neighbors[b].append(a)
+
+    for carbon, hydrogens in hydrogen_neighbors.items():
+
+        center = positions[carbon]
+
+        neighbors = carbon_neighbors[carbon]
+
+        directions = [
+            normalize(sub(positions[n], center))
+            for n in neighbors
+        ]
+
+        hydrogen_directions = []
+
+        if len(directions) == 1:
+
+            axis = directions[0]
+
+            reference = (0, 0, 1)
+
+            if abs(dot(axis, reference)) > 0.9:
+                reference = (0, 1, 0)
+
+            u = normalize(cross(axis, reference))
+            v = normalize(cross(axis, u))
+
+            for i in range(len(hydrogens)):
+                phi = 2 * math.pi * i / 3
+
+                direction = add(
+                    mul(axis, -1 / 3),
+                    mul(
+                        add(
+                            mul(u, math.cos(phi)),
+                            mul(v, math.sin(phi)),
+                        ),
+                        math.sqrt(8 / 9),
+                    ),
+                )
+
+                hydrogen_directions.append(normalize(direction))
+
+        elif len(directions) == 2:
+
+            a, b = directions
+
+            middle = normalize(add(a, b))
+            normal = normalize(cross(a, b))
+
+            cosine = dot(middle, a)
+
+            alpha = -1 / (3 * cosine)
+            beta = math.sqrt(max(0, 1 - alpha ** 2))
+
+            hydrogen_directions = [
+                add(mul(middle, alpha), mul(normal, beta)),
+                add(mul(middle, alpha), mul(normal, -beta)),
+            ]
+
+        elif len(directions) == 0:
+
+            hydrogen_directions = [
+                normalize((1, 1, 1)),
+                normalize((1, -1, -1)),
+                normalize((-1, 1, -1)),
+                normalize((-1, -1, 1)),
+            ]
+
+        for hydrogen, direction in zip(
+            hydrogens, hydrogen_directions
+        ):
+            positions[hydrogen] = add(
+                center,
+                mul(direction, BOND_LENGTHS[("C", "H", 1)])
+            )
+
+    return positions
