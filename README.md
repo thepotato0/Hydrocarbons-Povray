@@ -2,6 +2,9 @@
 
 Generate and render POV-Ray scenes for linear hydrocarbons.
 
+![Rendered molecule of Hexane](/assets/Hexane.png "Hexane")
+Rendered molecule of Hexane
+
 ## Requirements
 
 - Python 3.12 or newer
