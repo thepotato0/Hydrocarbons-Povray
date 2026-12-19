@@ -1,10 +1,6 @@
-#ifndef (MACROS_INC)
-#declare MACROS_INC = true;
+"""POV-Ray macros needed to draw atoms and bonds."""
 
-// ------------------------------------
-// Atom macros
-// ------------------------------------
-
+MACROS="""
 #macro Carbon(Pos)
     sphere {
         Pos, 0.30
@@ -22,16 +18,20 @@
 #end
 
 // ------------------------------------
-// Bond macros
+// Bond line macro
 // ------------------------------------
 
 #macro BondLine(A, B, Radius)
     cylinder {
         A, B, Radius
-        pigment { color rgb <0.65, 0.65, 0.7> }
+        pigment { color rgb <0.45, 0.45, 0.50> }
         finish { phong 0.7 }
     }
 #end
+
+// ------------------------------------
+// Bond macro
+// ------------------------------------
 
 #macro Bond(A, B, Order)
 
@@ -43,26 +43,35 @@
         #local Reference = <1, 0, 0>;
     #end
 
-    #local Perpendicular =
-        vnormalize(vcross(Direction, Reference));
+    // Calculate a perpendicular direction in the camera's XY plane
+    #local ScreenDirection = <Direction.x, Direction.y, 0>;
+    
+    #if (vlength(ScreenDirection) > 0.001)
+        #local Perpendicular =
+            vnormalize(vcross(<0, 0, 1>, ScreenDirection));
+    #else
+        #local Perpendicular = <1, 0, 0>;
+    #end
+    
+    #local Offset = Perpendicular * 0.13;
 
-    #local Offset = Perpendicular * 0.09;
-
+    // Single bond
     #if (Order = 1)
-        BondLine(A, B, 0.065)
+        BondLine(A, B, 0.075)
     #end
 
+    // Double bond
     #if (Order = 2)
         BondLine(A + Offset, B + Offset, 0.045)
         BondLine(A - Offset, B - Offset, 0.045)
     #end
 
+    // Triple bond
     #if (Order = 3)
-        BondLine(A, B, 0.04)
-        BondLine(A + Offset, B + Offset, 0.04)
-        BondLine(A - Offset, B - Offset, 0.04)
+        BondLine(A, B, 0.045)
+        BondLine(A + Offset, B + Offset, 0.045)
+        BondLine(A - Offset, B - Offset, 0.045)
     #end
 
-#end
-
-#end 
+#end // Bond macro
+"""

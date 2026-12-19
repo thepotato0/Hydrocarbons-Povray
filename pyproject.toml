@@ -1,19 +1,26 @@
 [project]
 name = "hydrocarbons-povray"
 version = "0.1.0"
-description = "Add your description here"
+description = "Generate and render POV-Ray scenes for linear hydrocarbons."
 readme = "README.md"
 authors = [
     { name = "thepotato0", email = "kiokio5252@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = [
-    "pylint>=4.2.0",
-]
+dependencies = []
 
 [project.scripts]
-hydrocarbons-povray = "hydrocarbons_povray:main"
+hydrocarbons-povray = "hydrocarbons_povray.main:main"
+
+[project.urls]
+Repository = "https://github.com/thepotato0/Hydrocarbons-Povray"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pylint>=4.2.0",
+    "pytest>=9.2.0",
+]
